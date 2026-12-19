@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0
+
+- Prepared the first stable release as the `reproguard-snapshot` distribution while keeping the Python import package and CLI named `reproguard`.
+- Added a tag-triggered public PyPI publishing workflow gated on the full test matrix and distribution checks.
+
 ## 0.15.0a1
 
 - Warm up and pair baseline/middleware requests in the benchmark to reduce order bias.

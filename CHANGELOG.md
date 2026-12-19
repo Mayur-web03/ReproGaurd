@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.11.0a3
+
+- Made the CLI replay integration test independent of source checkout import paths.
+
+## 0.11.0a2
+
+- Made the demo app and examples explicit Python packages to avoid namespace collisions in CI.
+
+## 0.11.0a1
+
+- Refuse to replay truncated or unsupported request bodies.
+- Recalculate request content length after redaction or overrides.
+- Generate regression tests through the replay helper, avoiding a second crash bundle.
+- Compare replayed exception type and message when reporting a match.
+
 ## 0.10.0a1
 
 - Completed Phase 2 redaction with high-entropy and URL-safe Base64 detection, duplicate form preservation, string-based custom patterns, and an independent middleware verification pass.

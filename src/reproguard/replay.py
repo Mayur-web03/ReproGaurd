@@ -40,10 +40,11 @@ async def replay_bundle(
 ) -> ReplayResult:
     """Send a bundle's request to an in-process ASGI app and return its outcome."""
     request = _apply_overrides(bundle["request"], overrides or {})
+    ensure_replayable_request(request)
     headers: list[tuple[str, str]] = []
     for name, value in request.get("headers", {}).items():
         for item in value if isinstance(value, list) else [value]:
-            if item != "[REDACTED]":
+            if item != "[REDACTED]" and name.lower() != "content-length":
                 headers.append((name, str(item)))
 
     body_info = request.get("body", {})
@@ -109,3 +110,13 @@ def _apply_overrides(
         else:
             raise BundleError(f"body override {dotted_key!r} does not address an existing value")
     return result
+
+
+def ensure_replayable_request(request: dict[str, Any]) -> None:
+    """Reject snapshots whose bodies cannot be faithfully reconstructed."""
+    body = request.get("body", {})
+    if body.get("truncated"):
+        raise BundleError("bundle body was truncated; replay would be incomplete")
+    if body.get("encoding") == "unsupported":
+        reason = body.get("skipped_reason", "unsupported body encoding")
+        raise BundleError(f"bundle body cannot be replayed: {reason}")

@@ -6,7 +6,9 @@ import base64
 import binascii
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Mapping
+from math import log2
 from typing import Any
 
 REDACTED = "[REDACTED]"
@@ -35,6 +37,7 @@ _VALUE_PATTERNS = (
         r"""(?i)["']?(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|authorization|cookie|ssn|cvv)["']?\s*[:=]\s*(?:"[^\"]*"|'[^']*'|[^,\s}&]+)"""
     ),
 )
+_HIGH_ENTROPY_TOKEN = re.compile(r"(?<![A-Za-z0-9])([A-Za-z0-9_+/-]{32,}={0,2})(?![A-Za-z0-9])")
 _CONFUSABLES = str.maketrans(
     {"а": "a", "е": "e", "і": "i", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y"}
 )
@@ -42,7 +45,7 @@ _CONFUSABLES = str.maketrans(
 
 def redact(value: Any, *, extra_keys: tuple[str, ...] = (), extra_patterns=()) -> tuple[Any, int]:
     """Redact secret-looking keys and values recursively; return result and count."""
-    patterns = (*_VALUE_PATTERNS, *extra_patterns)
+    patterns = (*_VALUE_PATTERNS, *_compile_patterns(extra_patterns))
     key_fragments = tuple(_normalize_key(k) for k in (*DEFAULT_KEYS, *extra_keys))
     count = 0
 
@@ -61,6 +64,7 @@ def redact(value: Any, *, extra_keys: tuple[str, ...] = (), extra_patterns=()) -
             redacted = item
             for pattern in patterns:
                 redacted = pattern.sub(REDACTED, redacted)
+            redacted = _mask_high_entropy_tokens(redacted)
             if _looks_like_encoded_secret(redacted, patterns):
                 redacted = REDACTED
             if redacted != item:
@@ -82,7 +86,7 @@ def contains_unredacted_sensitive_data(
 ) -> bool:
     """Return whether a value contains a known secret key or recognizable secret pattern."""
     key_fragments = tuple(_normalize_key(key) for key in (*DEFAULT_KEYS, *extra_keys))
-    patterns = (*_VALUE_PATTERNS, *extra_patterns)
+    patterns = (*_VALUE_PATTERNS, *_compile_patterns(extra_patterns))
     return _contains_sensitive(value, key_fragments, patterns)
 
 
@@ -96,14 +100,49 @@ def _looks_like_encoded_secret(value: str, patterns) -> bool:
     if len(candidate) < 16 or not re.fullmatch(r"[A-Za-z0-9_+/=-]+", candidate):
         return False
     try:
-        decoded = base64.b64decode(candidate + "=" * (-len(candidate) % 4), validate=True).decode(
-            "utf-8"
-        )
-    except (binascii.Error, UnicodeDecodeError, ValueError):
+        normalized = candidate.translate(str.maketrans("-_", "+/"))
+        decoded_bytes = base64.b64decode(normalized + "=" * (-len(normalized) % 4), validate=True)
+    except (binascii.Error, ValueError):
         return False
+    decoded = decoded_bytes.decode("latin-1")
     return any(pattern.search(decoded) for pattern in patterns) or bool(
         re.search(r"(?i)(password|passwd|secret|token|api[_-]?key|authorization)\s*[:=]", decoded)
     )
+
+
+def _mask_high_entropy_tokens(value: str) -> str:
+    return _HIGH_ENTROPY_TOKEN.sub(
+        lambda match: (
+            REDACTED if _shannon_entropy(match.group(1).rstrip("=")) >= 3.7 else match.group(0)
+        ),
+        value,
+    )
+
+
+def _has_high_entropy_token(value: str) -> bool:
+    return any(
+        _shannon_entropy(match.group(1).rstrip("=")) >= 3.7
+        for match in _HIGH_ENTROPY_TOKEN.finditer(value)
+    )
+
+
+def _shannon_entropy(value: str) -> float:
+    if not value:
+        return 0.0
+    counts = Counter(value)
+    return -sum((count / len(value)) * log2(count / len(value)) for count in counts.values())
+
+
+def _compile_patterns(patterns) -> tuple[re.Pattern[str], ...]:
+    compiled = []
+    for pattern in patterns:
+        if isinstance(pattern, str):
+            compiled.append(re.compile(pattern))
+        elif hasattr(pattern, "search") and hasattr(pattern, "sub"):
+            compiled.append(pattern)
+        else:
+            raise TypeError("extra_patterns must contain regex strings or compiled patterns")
+    return tuple(compiled)
 
 
 def _contains_sensitive(value: Any, key_fragments: tuple[str, ...], patterns) -> bool:
@@ -117,7 +156,9 @@ def _contains_sensitive(value: Any, key_fragments: tuple[str, ...], patterns) ->
     elif isinstance(value, (list, tuple)):
         return any(_contains_sensitive(child, key_fragments, patterns) for child in value)
     elif isinstance(value, str):
-        return any(pattern.search(value) for pattern in patterns) or _looks_like_encoded_secret(
-            value, patterns
+        return (
+            any(pattern.search(value) for pattern in patterns)
+            or _has_high_entropy_token(value)
+            or _looks_like_encoded_secret(value, patterns)
         )
     return False

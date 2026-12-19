@@ -11,7 +11,7 @@ from typing import Any
 from reproguard.bundle import new_bundle, prune_bundles, save_bundle
 from reproguard.capture import request_snapshot
 from reproguard.config import ReproGuardConfig
-from reproguard.redact import redact
+from reproguard.redact import contains_unredacted_sensitive_data, redact
 
 logger = logging.getLogger("reproguard")
 _capture_suppressed: ContextVar[bool] = ContextVar("reproguard_capture_suppressed", default=False)
@@ -118,6 +118,12 @@ class ReproGuardMiddleware:
             extra_keys=self.config.extra_keys,
             extra_patterns=self.config.extra_patterns,
         )
+        if contains_unredacted_sensitive_data(
+            {"request": safe_request, "error": safe_error},
+            extra_keys=self.config.extra_keys,
+            extra_patterns=self.config.extra_patterns,
+        ):
+            raise ValueError("redaction verification failed; refusing to write bundle")
         bundle = new_bundle(
             request=safe_request,
             error=safe_error,

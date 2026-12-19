@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0a1
+
+- Completed Phase 2 redaction with high-entropy and URL-safe Base64 detection, duplicate form preservation, string-based custom patterns, and an independent middleware verification pass.
+- Added a 90% `redact.py` coverage threshold to CI.
+
 ## 0.9.0a2
 
 - Completed Phase 1 capture with a bounded pre-read and unchanged ASGI body pass-through.

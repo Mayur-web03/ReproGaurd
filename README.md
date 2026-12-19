@@ -9,20 +9,21 @@ ReproGuard is a Python ASGI middleware and CLI for capturing redacted crash snap
 3. **Replay and CLI** — app loading, ASGI replay, list/show/replay/verify/prune commands, overrides, and pytest generation. *(Phase 3 hardened in `0.11.0a1`; `0.11.0a3` tests app loading independently of checkout layout.)*
 4. **Release readiness** — security and contribution guidance, typed package checks, wheel build, test coverage, and Python 3.10–3.12 CI. *(Added in `0.12.0a1`; `0.12.0a2` fixes the first mypy error; CI is pending.)*
 5. **Release artifact validation** — install the built wheel and smoke-test the installed CLI in CI. *(Added in `0.13.0a1`; matrix result pending.)*
+6. **Private local storage** — create bundle directories and files with owner-only POSIX permissions. *(Added in `0.14.0a1`.)*
 
 ## Current state
 
-Phase 1 (capture foundation) is complete in `0.9.0a2`. Phase 2 (redaction and safety) is complete in `0.10.0a1`. Phase 3 (replay and CLI) is hardened in `0.11.0a3`. Phase 4 adds release checks and contributor/security docs in `0.12.0a2`. Version `0.13.0a1` adds a built-wheel installation smoke test to CI. These are pre-release source checkpoints, not published PyPI releases.
+Phase 1 (capture foundation) is complete in `0.9.0a2`. Phase 2 (redaction and safety) is complete in `0.10.0a1`. Phase 3 (replay and CLI) is hardened in `0.11.0a3`. Phase 4 adds release checks and contributor/security docs in `0.12.0a2`. Version `0.13.0a1` adds a built-wheel installation smoke test to CI. Version `0.14.0a1` uses owner-only local bundle permissions on POSIX systems. These are pre-release source checkpoints, not published PyPI releases.
 
 ## Demo app
 
 Install the demo extras with `pip install -e ".[demo]"` and run the example with `uvicorn examples.demo_app.main:app --reload`. A POST to `/orders` with an item missing `qty` triggers the intentional `KeyError` and should create a redacted JSON snapshot under `.reproguard/bundles/`.
 
-For the current source checkout, install the CLI with `pip install -e ".[demo]"`. Run `reproguard list`, `reproguard show BUNDLE_ID`, `reproguard verify BUNDLE_ID`, or `reproguard replay BUNDLE_ID --app examples.demo_app.main:app`. `verify` scans a bundle for known secret keys and recognizable secret values; it cannot guarantee that every secret is found. Add `--override header.authorization="Bearer local-test-token"` to replace a redacted header. Add `--override body.items.0.qty=2` to set a JSON value by path. Add `--as-test tests/test_regression.py` to generate a pytest file. Use `0.13.0a1` for hands-on testing; it is a source checkpoint, not a published PyPI release.
+For the current source checkout, install the CLI with `pip install -e ".[demo]"`. Run `reproguard list`, `reproguard show BUNDLE_ID`, `reproguard verify BUNDLE_ID`, or `reproguard replay BUNDLE_ID --app examples.demo_app.main:app`. `verify` scans a bundle for known secret keys and recognizable secret values; it cannot guarantee that every secret is found. Add `--override header.authorization="Bearer local-test-token"` to replace a redacted header. Add `--override body.items.0.qty=2` to set a JSON value by path. Add `--as-test tests/test_regression.py` to generate a pytest file. Use `0.14.0a1` for hands-on testing; it is a source checkpoint, not a published PyPI release.
 
 Set middleware `max_bundles=500` to retain the newest 500 snapshots automatically. To manually keep only the newest 100 in the default bundle directory, run `reproguard prune --keep 100`.
 
-Treat captured bundles as sensitive artifacts even when redaction is enabled. Redaction is best-effort and the project does not capture environment variables.
+Treat captured bundles as sensitive artifacts even when redaction is enabled. New bundle directories and files use owner-only permissions on POSIX systems; existing directories retain their permissions. Redaction is best-effort and the project does not capture environment variables.
 
 ## Benchmark
 

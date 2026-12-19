@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0a1
+
+- Create new bundle directories with owner-only permissions and write bundle files as owner-only on POSIX systems.
+
 ## 0.13.0a1
 
 - Added a CI smoke test that installs the built wheel and runs the installed CLI.

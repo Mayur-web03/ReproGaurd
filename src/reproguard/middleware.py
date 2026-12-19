@@ -1,0 +1,92 @@
+"""Pure ASGI middleware that records redacted snapshots for unhandled errors."""
+
+from __future__ import annotations
+
+import logging
+import traceback
+from typing import Any
+
+from reproguard.bundle import new_bundle, save_bundle
+from reproguard.capture import request_snapshot
+from reproguard.config import ReproGuardConfig
+from reproguard.redact import redact
+
+logger = logging.getLogger("reproguard")
+
+
+class ReproGuardMiddleware:
+    """Capture unhandled HTTP exceptions while preserving application behavior."""
+
+    def __init__(
+        self,
+        app,
+        *,
+        output_dir: str = ".reproguard/bundles",
+        app_version: str = "unknown",
+        max_body_bytes: int = 64 * 1024,
+        extra_keys: tuple[str, ...] = (),
+        extra_patterns: tuple = (),
+    ) -> None:
+        self.app = app
+        self.config = ReproGuardConfig(output_dir, app_version, max_body_bytes, extra_keys, extra_patterns)
+
+    async def __call__(self, scope: dict[str, Any], receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        captured = bytearray()
+        truncated = False
+
+        async def capture_receive():
+            nonlocal truncated
+            message = await receive()
+            if message["type"] == "http.request":
+                chunk = message.get("body", b"")
+                remaining = self.config.max_body_bytes - len(captured)
+                if remaining > 0:
+                    captured.extend(chunk[:remaining])
+                if len(chunk) > max(remaining, 0) or (not message.get("more_body", False) and len(chunk) > remaining):
+                    truncated = True
+            return message
+
+        try:
+            await self.app(scope, capture_receive, send)
+        except BaseException as error:
+            try:
+                self._capture(scope, bytes(captured), truncated, error)
+            except Exception:
+                # Observability must never replace or mask the application's exception.
+                logger.warning("crash capture skipped because snapshot handling failed", exc_info=True)
+            raise
+
+    def _capture(self, scope: dict[str, Any], body: bytes, truncated: bool, error: BaseException) -> None:
+        snapshot = request_snapshot(scope, body, truncated=truncated)
+        safe_request, redacted_count = redact(
+            snapshot,
+            extra_keys=self.config.extra_keys,
+            extra_patterns=self.config.extra_patterns,
+        )
+        frames = traceback.extract_tb(error.__traceback__)
+        error_data = {
+            "type": type(error).__name__,
+            "message": str(error),
+            "traceback": [
+                {"file": frame.filename, "line": frame.lineno, "func": frame.name, "code": frame.line}
+                for frame in frames
+            ],
+        }
+        safe_error, error_redactions = redact(
+            error_data,
+            extra_keys=self.config.extra_keys,
+            extra_patterns=self.config.extra_patterns,
+        )
+        bundle = new_bundle(
+            request=safe_request,
+            error=safe_error,
+            app_version=self.config.app_version,
+            framework=str(scope.get("asgi", {}).get("version", "ASGI")),
+            redacted_fields=redacted_count + error_redactions,
+        )
+        path = save_bundle(bundle, self.config.output_dir)
+        logger.info("crash captured -> bundle %s (%s)", bundle["bundle_id"], type(error).__name__)

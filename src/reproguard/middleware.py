@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import traceback
+from contextvars import ContextVar
 from typing import Any
 
 from reproguard.bundle import new_bundle, save_bundle
@@ -12,6 +13,7 @@ from reproguard.config import ReproGuardConfig
 from reproguard.redact import redact
 
 logger = logging.getLogger("reproguard")
+_capture_suppressed: ContextVar[bool] = ContextVar("reproguard_capture_suppressed", default=False)
 
 
 class ReproGuardMiddleware:
@@ -31,6 +33,9 @@ class ReproGuardMiddleware:
         self.config = ReproGuardConfig(output_dir, app_version, max_body_bytes, extra_keys, extra_patterns)
 
     async def __call__(self, scope: dict[str, Any], receive, send) -> None:
+        if _capture_suppressed.get():
+            await self.app(scope, receive, send)
+            return
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return

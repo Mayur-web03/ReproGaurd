@@ -58,6 +58,6 @@ def test_replay_cli_matches_demo_crash_and_suppresses_capture(tmp_path):
         ],
     )
 
-    assert result.exit_code == 0
+    assert result.exit_code == 0, f"{result.output}\n{result.exception!r}"
     assert "CRASH REPRODUCED" in result.stdout
     assert "Match          : YES" in result.stdout

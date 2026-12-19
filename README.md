@@ -6,18 +6,18 @@ ReproGuard is a Python ASGI middleware and CLI for capturing redacted crash snap
 
 1. **Capture foundation** — versioned bundles, ASGI middleware, bounded body capture, exception preservation, and demo app. *(Phase 1 complete in `0.9.0a2`.)*
 2. **Redaction and safety** — recursive redaction, secret patterns, user rules, independent verification, fail-closed writes, and adversarial cases. *(Phase 2 complete in `0.10.0a1`; 33 tests pass and `redact.py` has 96% coverage.)*
-3. **Replay and CLI** — app loading, ASGI replay, list/show/replay/verify/prune commands, overrides, and pytest generation. *(Phase 3 hardened in `0.11.0a1`: incomplete bodies are refused, content length is recalculated, and generated tests execute through the same replay path.)*
+3. **Replay and CLI** — app loading, ASGI replay, list/show/replay/verify/prune commands, overrides, and pytest generation. *(Phase 3 hardened in `0.11.0a1`; `0.11.0a2` makes demo app imports explicit for CI.)*
 4. **Polish** — docs, limitations, benchmark, and Python 3.10–3.12 CI. *(CI passed on the Phase 1 branch; Phase 2 branch CI is pending.)*
 
 ## Current state
 
-Phase 1 (capture foundation) is complete in `0.9.0a2`. Phase 2 (redaction and safety) is complete in `0.10.0a1`. Phase 3 (replay and CLI) is hardened in `0.11.0a1`. The middleware pre-reads only up to the configured capture cap plus one byte, then replays the ASGI messages unchanged to the app. Small bodies are fully available in crash snapshots even if the handler fails before reading them. Larger bodies are marked truncated while the full request still reaches the app. These are pre-release source checkpoints, not published PyPI releases.
+Phase 1 (capture foundation) is complete in `0.9.0a2`. Phase 2 (redaction and safety) is complete in `0.10.0a1`. Phase 3 (replay and CLI) is hardened in `0.11.0a1`, with an import fix in `0.11.0a2`. The middleware pre-reads only up to the configured capture cap plus one byte, then replays the ASGI messages unchanged to the app. Small bodies are fully available in crash snapshots even if the handler fails before reading them. Larger bodies are marked truncated while the full request still reaches the app. These are pre-release source checkpoints, not published PyPI releases.
 
 ## Demo app
 
 Install the demo extras with `pip install -e ".[demo]"` and run the example with `uvicorn examples.demo_app.main:app --reload`. A POST to `/orders` with an item missing `qty` triggers the intentional `KeyError` and should create a redacted JSON snapshot under `.reproguard/bundles/`.
 
-For the current source checkout, install the CLI with `pip install -e ".[demo]"`. Run `reproguard list`, `reproguard show BUNDLE_ID`, `reproguard verify BUNDLE_ID`, or `reproguard replay BUNDLE_ID --app examples.demo_app.main:app`. `verify` scans a bundle for known secret keys and recognizable secret values; it cannot guarantee that every secret is found. Add `--override header.authorization="Bearer local-test-token"` to replace a redacted header. Add `--override body.items.0.qty=2` to set a JSON value by path. Add `--as-test tests/test_regression.py` to generate a pytest file. Use `0.11.0a1` for hands-on testing; it is a source checkpoint, not a published PyPI release.
+For the current source checkout, install the CLI with `pip install -e ".[demo]"`. Run `reproguard list`, `reproguard show BUNDLE_ID`, `reproguard verify BUNDLE_ID`, or `reproguard replay BUNDLE_ID --app examples.demo_app.main:app`. `verify` scans a bundle for known secret keys and recognizable secret values; it cannot guarantee that every secret is found. Add `--override header.authorization="Bearer local-test-token"` to replace a redacted header. Add `--override body.items.0.qty=2` to set a JSON value by path. Add `--as-test tests/test_regression.py` to generate a pytest file. Use `0.11.0a2` for hands-on testing; it is a source checkpoint, not a published PyPI release.
 
 Set middleware `max_bundles=500` to retain the newest 500 snapshots automatically. To manually keep only the newest 100 in the default bundle directory, run `reproguard prune --keep 100`.
 

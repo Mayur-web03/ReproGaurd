@@ -103,6 +103,22 @@ async def test_capture_failure_does_not_replace_original_http_behavior(tmp_path,
     assert list(tmp_path.glob("*.json")) == []
 
 
+async def test_post_redaction_verification_blocks_unredacted_output(tmp_path, monkeypatch):
+    import reproguard.middleware as middleware_module
+
+    monkeypatch.setattr(middleware_module, "redact", lambda value, **kwargs: (value, 0))
+    application = Starlette(
+        routes=[Route("/orders", crash, methods=["POST"])],
+        middleware=[Middleware(ReproGuardMiddleware, output_dir=tmp_path)],
+    )
+    transport = httpx.ASGITransport(app=application, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/orders", json={"password": "must-not-hit-disk"})
+
+    assert response.status_code == 500
+    assert list(tmp_path.glob("*.json")) == []
+
+
 async def test_large_body_is_capped_and_flagged(tmp_path):
     async def crash_after_read(request: Request):
         await request.body()
@@ -115,12 +131,12 @@ async def test_large_body_is_capped_and_flagged(tmp_path):
     transport = httpx.ASGITransport(app=application, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         response = await client.post(
-            "/crash", content=b"0123456789abcdef", headers={"content-type": "text/plain"}
+            "/crash", content=b"x" * 10_000_000, headers={"content-type": "text/plain"}
         )
 
     assert response.status_code == 500
     bundle = json.loads(next(tmp_path.glob("*.json")).read_text(encoding="utf-8"))
-    assert bundle["request"]["body"]["content"] == "01234567"
+    assert bundle["request"]["body"]["content"] == "xxxxxxxx"
     assert bundle["request"]["body"]["truncated"] is True
 
 

@@ -50,7 +50,7 @@ class ReproGuardMiddleware:
             return
 
         captured = bytearray()
-        pending_messages = deque()
+        pending_messages: deque[dict[str, Any]] = deque()
         truncated = False
         body_complete = False
         bytes_seen = 0

@@ -1,3 +1,5 @@
+import os
+import stat
 from datetime import datetime, timezone
 
 import pytest
@@ -19,6 +21,15 @@ def test_bundle_round_trip_is_valid_json(tmp_path):
 
     assert path.is_file()
     assert load_bundle(path) == bundle
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file permissions only")
+def test_bundle_storage_uses_private_permissions(tmp_path):
+    directory = tmp_path / "private" / "bundles"
+    path = save_bundle(make_bundle(), directory)
+
+    assert stat.S_IMODE(directory.stat().st_mode) == 0o700
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
 def test_bundle_rejects_missing_successful_redaction():

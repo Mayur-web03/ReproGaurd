@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 import tempfile
 import uuid
 from datetime import datetime, timezone
@@ -61,13 +62,15 @@ def save_bundle(bundle: dict[str, Any], output_dir: str | Path) -> Path:
     """Atomically write a validated bundle and return its path."""
     validate_bundle(bundle)
     directory = Path(output_dir)
-    directory.mkdir(parents=True, exist_ok=True)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     bundle_id = str(bundle["bundle_id"])
     timestamp = str(bundle["captured_at"]).replace(":", "-")
     destination = directory / f"{timestamp}_{bundle_id}{_BUNDLE_SUFFIX}"
     fd, temporary_name = tempfile.mkstemp(prefix=".reproguard-", suffix=".tmp", dir=directory)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+            if os.name == "posix":
+                os.fchmod(stream.fileno(), stat.S_IRUSR | stat.S_IWUSR)
             json.dump(bundle, stream, ensure_ascii=False, indent=2, sort_keys=True)
             stream.write("\n")
             stream.flush()

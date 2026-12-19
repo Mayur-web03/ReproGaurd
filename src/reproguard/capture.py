@@ -33,7 +33,11 @@ def request_snapshot(scope: dict[str, Any], body: bytes, *, truncated: bool) -> 
     content_type = str(headers.get("content-type", "")).split(";", 1)[0].strip().lower()
     body_content: Any
     encoding: str
-    if content_type == "application/json":
+    skipped_reason = None
+    if content_type.startswith("multipart/"):
+        body_content, encoding = None, "unsupported"
+        skipped_reason = "multipart body capture is disabled"
+    elif content_type == "application/json":
         try:
             body_content = json.loads(body.decode("utf-8"))
             encoding = "json"
@@ -49,12 +53,15 @@ def request_snapshot(scope: dict[str, Any], body: bytes, *, truncated: bool) -> 
     else:
         body_content, encoding = _text_or_base64(body)
 
+    body_snapshot = {"encoding": encoding, "truncated": truncated, "content": body_content}
+    if skipped_reason:
+        body_snapshot["skipped_reason"] = skipped_reason
     return {
         "method": scope.get("method", "GET"),
         "path": scope.get("path", "/"),
         "query": query,
         "headers": headers,
-        "body": {"encoding": encoding, "truncated": truncated, "content": body_content},
+        "body": body_snapshot,
     }
 
 

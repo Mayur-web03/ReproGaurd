@@ -94,3 +94,28 @@ async def test_middleware_auto_prunes_to_configured_limit(tmp_path):
         await client.post("/orders", json={"password": "second"})
 
     assert len(list(tmp_path.glob("*.json"))) == 1
+
+
+async def test_multipart_body_is_omitted_from_bundle(tmp_path):
+    application = Starlette(
+        routes=[Route("/orders", crash, methods=["POST"])],
+        middleware=[Middleware(ReproGuardMiddleware, output_dir=tmp_path)],
+    )
+    transport = httpx.ASGITransport(app=application, raise_app_exceptions=False)
+    multipart_body = (
+        b'--boundary\r\nContent-Disposition: form-data; name="password"\r\n\r\n'
+        b"multipart-secret\r\n--boundary--\r\n"
+    )
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            "/orders",
+            content=multipart_body,
+            headers={"content-type": "multipart/form-data; boundary=boundary"},
+        )
+
+    assert response.status_code == 500
+    serialized = next(tmp_path.glob("*.json")).read_text(encoding="utf-8")
+    bundle = json.loads(serialized)
+    assert bundle["request"]["body"]["encoding"] == "unsupported"
+    assert bundle["request"]["body"]["content"] is None
+    assert "multipart-secret" not in serialized

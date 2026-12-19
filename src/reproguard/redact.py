@@ -31,6 +31,9 @@ _VALUE_PATTERNS = (
     re.compile(r"(?i)\bBearer\s+[^\s,;]+"),
     re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(
+        r"""(?i)["']?(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|authorization|cookie|ssn|cvv)["']?\s*[:=]\s*(?:"[^\"]*"|'[^']*'|[^,\s}&]+)"""
+    ),
 )
 _CONFUSABLES = str.maketrans(
     {"а": "a", "е": "e", "і": "i", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y"}

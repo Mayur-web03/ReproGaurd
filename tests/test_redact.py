@@ -37,3 +37,11 @@ def test_custom_keys_and_patterns_are_applied():
     )
 
     assert cleaned == {"ssn_number": REDACTED, "note": f"ref={REDACTED}"}
+
+
+def test_redacts_sensitive_key_value_in_malformed_json_text():
+    cleaned, count = redact('{"password":"malformed-json-secret", "items":')
+
+    assert "malformed-json-secret" not in cleaned
+    assert REDACTED in cleaned
+    assert count == 1

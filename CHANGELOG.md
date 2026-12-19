@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0a1
+
+- Omit multipart request bodies from crash bundles.
+- Redact recognizable secret key-value pairs in malformed JSON text.
+
 ## 0.8.0a1
 
 - Added automatic retention with the optional middleware `max_bundles` setting.

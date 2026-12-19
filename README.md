@@ -10,10 +10,11 @@ ReproGuard is a Python ASGI middleware and CLI for capturing redacted crash snap
 4. **Replay and CLI** — app loading, ASGI replay, list/show/replay commands, and overrides. *(Available for early testing in `0.4.0a1`.)*
 5. **Regression tests and hardening** — pytest generation, adversarial coverage, docs, CI, and measured performance. *(Test suite and CI matrix added in `0.6.0a1`; 16 tests and Ruff passed locally on Python 3.12 in `0.7.0a1`.)*
 6. **Retention** — middleware bundle limits and manual pruning with `reproguard prune`. *(Available in `0.8.0a1`.)*
+7. **Unsupported body safety** — multipart bodies are omitted; malformed JSON text gets key-value redaction. *(Available in `0.9.0a1`.)*
 
 ## Current state
 
-Phase 1 provides the schema and local storage foundation. Version `0.2.0a1` added capture middleware. Version `0.3.0a1` hardened initial redaction. Version `0.4.0a1` added local replay, bundle inspection commands, and pytest generation. Version `0.5.0a1` added documentation and a benchmark. Version `0.6.0a1` added automated tests and CI; `0.6.0a2` passed locally on Python 3.12. Version `0.7.0a1` added bundle verification. Version `0.8.0a1` adds retention. These are pre-release source checkpoints, not published PyPI releases.
+Phase 1 provides the schema and local storage foundation. Version `0.2.0a1` added capture middleware. Version `0.3.0a1` hardened initial redaction. Version `0.4.0a1` added local replay, bundle inspection commands, and pytest generation. Version `0.5.0a1` added documentation and a benchmark. Version `0.6.0a1` added automated tests and CI; `0.6.0a2` passed locally on Python 3.12. Version `0.7.0a1` added bundle verification. Version `0.8.0a1` added retention. Version `0.9.0a1` improves safety for multipart and malformed JSON bodies. These are pre-release source checkpoints, not published PyPI releases.
 
 ## Demo app
 
@@ -34,5 +35,5 @@ Run `python benchmarks/bench_overhead.py --requests 1000` to measure in-process 
 - Replays reproduce the HTTP request only. Database state, time, randomness, cache contents, and third-party responses are not recorded.
 - Values replaced during redaction are replayed as `[REDACTED]`; use `--override` when a local test value is needed.
 - Redaction is best-effort. Treat bundles as sensitive, restrict access, and apply a retention policy.
-- Multipart uploads, streaming bodies, WebSockets, and non-ASGI frameworks are outside this initial version.
+- Multipart uploads are omitted from body snapshots; streaming bodies, WebSockets, and non-ASGI frameworks are outside this initial version.
 - `reproguard replay --as-test` currently generates a FastAPI `TestClient` test; use it as a starting point and review it before adding it to a suite.

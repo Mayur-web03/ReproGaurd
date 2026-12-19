@@ -4,6 +4,7 @@ import httpx
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.requests import Request
+from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from reproguard.middleware import ReproGuardMiddleware
@@ -12,6 +13,15 @@ from reproguard.middleware import ReproGuardMiddleware
 async def crash(request: Request):
     await request.body()
     raise KeyError("qty")
+
+
+async def crash_before_read(request: Request):
+    raise KeyError("qty")
+
+
+async def body_length(request: Request):
+    body = await request.body()
+    return JSONResponse({"length": len(body)})
 
 
 async def test_middleware_writes_only_redacted_bundle(tmp_path):
@@ -38,6 +48,37 @@ async def test_middleware_writes_only_redacted_bundle(tmp_path):
     assert "header-secret" not in serialized
     assert "query-secret" not in serialized
     assert "body-secret" not in serialized
+
+
+async def test_body_is_captured_if_handler_crashes_before_reading_it(tmp_path):
+    application = Starlette(
+        routes=[Route("/orders", crash_before_read, methods=["POST"])],
+        middleware=[Middleware(ReproGuardMiddleware, output_dir=tmp_path)],
+    )
+    transport = httpx.ASGITransport(app=application, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            "/orders", json={"password": "local-secret", "items": [{"price": 10}]}
+        )
+
+    assert response.status_code == 500
+    bundle = json.loads(next(tmp_path.glob("*.json")).read_text(encoding="utf-8"))
+    assert bundle["request"]["body"]["content"]["password"] == "[REDACTED]"
+    assert bundle["request"]["body"]["content"]["items"] == [{"price": 10}]
+
+
+async def test_middleware_passes_full_body_through_when_capture_limit_is_smaller(tmp_path):
+    application = Starlette(
+        routes=[Route("/echo", body_length, methods=["POST"])],
+        middleware=[Middleware(ReproGuardMiddleware, output_dir=tmp_path, max_body_bytes=8)],
+    )
+    transport = httpx.ASGITransport(app=application, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post("/echo", content=b"0123456789abcdef")
+
+    assert response.status_code == 200
+    assert response.json() == {"length": 16}
+    assert list(tmp_path.glob("*.json")) == []
 
 
 async def test_capture_failure_does_not_replace_original_http_behavior(tmp_path, monkeypatch):

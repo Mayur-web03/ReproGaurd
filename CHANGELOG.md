@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0a2
+
+- Completed Phase 1 capture with a bounded pre-read and unchanged ASGI body pass-through.
+- Added tests for early handler crashes and full oversized request delivery.
+
 ## 0.9.0a1
 
 - Omit multipart request bodies from crash bundles.

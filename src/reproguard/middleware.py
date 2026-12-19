@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import traceback
+from collections import deque
 from contextvars import ContextVar
 from typing import Any
 
@@ -49,24 +50,36 @@ class ReproGuardMiddleware:
             return
 
         captured = bytearray()
+        pending_messages = deque()
         truncated = False
+        body_complete = False
+        bytes_seen = 0
 
-        async def capture_receive():
-            nonlocal truncated
+        # Read a bounded prefix before entering the app, so exceptions raised before
+        # the handler consumes the body can still produce a useful snapshot.
+        while not body_complete and bytes_seen <= self.config.max_body_bytes:
             message = await receive()
-            if message["type"] == "http.request":
-                chunk = message.get("body", b"")
-                remaining = self.config.max_body_bytes - len(captured)
-                if remaining > 0:
-                    captured.extend(chunk[:remaining])
-                if len(chunk) > max(remaining, 0) or (
-                    not message.get("more_body", False) and len(chunk) > remaining
-                ):
-                    truncated = True
-            return message
+            pending_messages.append(message)
+            if message["type"] != "http.request":
+                truncated = True
+                break
+            chunk = message.get("body", b"")
+            bytes_seen += len(chunk)
+            remaining = self.config.max_body_bytes - len(captured)
+            if remaining > 0:
+                captured.extend(chunk[:remaining])
+            if bytes_seen > self.config.max_body_bytes:
+                truncated = True
+                break
+            body_complete = not message.get("more_body", False)
+
+        async def replay_receive():
+            if pending_messages:
+                return pending_messages.popleft()
+            return await receive()
 
         try:
-            await self.app(scope, capture_receive, send)
+            await self.app(scope, replay_receive, send)
         except BaseException as error:
             try:
                 self._capture(scope, bytes(captured), truncated, error)

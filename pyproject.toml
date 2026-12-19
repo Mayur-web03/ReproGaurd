@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "reproguard"
-version = "0.10.0a1"
+version = "0.11.0a1"
 description = "Capture redacted ASGI crash snapshots and replay them locally."
 readme = "README.md"
 requires-python = ">=3.10"

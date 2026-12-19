@@ -126,15 +126,20 @@ def replay_command(
     original_label = f"{original.get('type')}: {original.get('message')}"
     if result.error is not None:
         replay_label = f"{type(result.error).__name__}: {result.error}"
-        match = type(result.error).__name__ == original.get("type")
+        match = type(result.error).__name__ == original.get("type") and str(
+            result.error
+        ) == original.get("message")
         typer.echo("\nCRASH REPRODUCED" if match else "\nCRASHED WITH DIFFERENT ERROR")
         typer.echo(f"Original error : {original_label}")
         typer.echo(f"Replayed error : {replay_label}")
         typer.echo(f"Match          : {'YES' if match else 'NO'}")
     else:
-        typer.echo(f"\nNO CRASH   status={result.status_code}")
+        typer.echo(f"\nNO EXCEPTION   status={result.status_code}")
         typer.echo(f"Original error : {original_label}")
-        typer.echo("Replayed       : no exception (fixed)")
+        if result.status_code is not None and result.status_code >= 500:
+            typer.echo("Replayed       : server error response (HTTP error handling did not raise)")
+        else:
+            typer.echo("Replayed       : no exception (fixed)")
 
 
 def _parse_overrides(items: list[str]) -> dict[str, dict[str, str]]:

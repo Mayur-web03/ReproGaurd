@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0a1
+
+- Refuse to replay truncated or unsupported request bodies.
+- Recalculate request content length after redaction or overrides.
+- Generate regression tests through the replay helper, avoiding a second crash bundle.
+- Compare replayed exception type and message when reporting a match.
+
 ## 0.10.0a1
 
 - Completed Phase 2 redaction with high-entropy and URL-safe Base64 detection, duplicate form preservation, string-based custom patterns, and an independent middleware verification pass.

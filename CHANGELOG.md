@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0a1
+
+- Added a CI smoke test that installs the built wheel and runs the installed CLI.
+- Added a release checklist for a future TestPyPI/PyPI release.
+
 ## 0.12.0a2
 
 - Added the missing type annotation for the queued ASGI request messages.

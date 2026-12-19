@@ -1,6 +1,6 @@
 """ReproGuard: safe, replayable snapshots of ASGI crashes."""
 
-__version__ = "0.4.0a1"
+__version__ = "0.5.0a1"
 
 from reproguard.bundle import SCHEMA_VERSION, BundleError, load_bundle, save_bundle
 from reproguard.middleware import ReproGuardMiddleware

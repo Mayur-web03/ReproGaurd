@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0a1
+
+- Added automatic retention with the optional middleware `max_bundles` setting.
+- Added `reproguard prune --keep N` for manual cleanup.
+
 ## 0.7.0a1
 
 - Added `reproguard verify` to scan bundles for known unredacted secret keys and recognizable secret values.

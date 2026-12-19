@@ -107,6 +107,24 @@ def find_bundle(bundle_id: str, bundles_dir: str | Path = ".reproguard/bundles")
     return matches[0]
 
 
+def prune_bundles(bundles_dir: str | Path, *, keep: int) -> list[Path]:
+    """Delete the oldest regular JSON bundles until at most ``keep`` remain."""
+    if keep < 1:
+        raise ValueError("keep must be at least 1")
+    directory = Path(bundles_dir)
+    if not directory.exists():
+        return []
+    candidates = [
+        path for path in directory.glob("*.json") if path.is_file() and not path.is_symlink()
+    ]
+    candidates.sort(key=lambda path: (path.stat().st_mtime_ns, path.name), reverse=True)
+    removed: list[Path] = []
+    for path in candidates[keep:]:
+        path.unlink()
+        removed.append(path)
+    return removed
+
+
 def validate_bundle(bundle: Any) -> None:
     """Validate the stable outer shape of a v1 bundle."""
     required = {

@@ -81,3 +81,16 @@ async def test_large_body_is_capped_and_flagged(tmp_path):
     bundle = json.loads(next(tmp_path.glob("*.json")).read_text(encoding="utf-8"))
     assert bundle["request"]["body"]["content"] == "01234567"
     assert bundle["request"]["body"]["truncated"] is True
+
+
+async def test_middleware_auto_prunes_to_configured_limit(tmp_path):
+    application = Starlette(
+        routes=[Route("/orders", crash, methods=["POST"])],
+        middleware=[Middleware(ReproGuardMiddleware, output_dir=tmp_path, max_bundles=1)],
+    )
+    transport = httpx.ASGITransport(app=application, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        await client.post("/orders", json={"password": "first"})
+        await client.post("/orders", json={"password": "second"})
+
+    assert len(list(tmp_path.glob("*.json"))) == 1

@@ -7,7 +7,7 @@ import traceback
 from contextvars import ContextVar
 from typing import Any
 
-from reproguard.bundle import new_bundle, save_bundle
+from reproguard.bundle import new_bundle, prune_bundles, save_bundle
 from reproguard.capture import request_snapshot
 from reproguard.config import ReproGuardConfig
 from reproguard.redact import redact
@@ -26,12 +26,18 @@ class ReproGuardMiddleware:
         output_dir: str = ".reproguard/bundles",
         app_version: str = "unknown",
         max_body_bytes: int = 64 * 1024,
+        max_bundles: int | None = None,
         extra_keys: tuple[str, ...] = (),
         extra_patterns: tuple = (),
     ) -> None:
         self.app = app
         self.config = ReproGuardConfig(
-            output_dir, app_version, max_body_bytes, extra_keys, extra_patterns
+            output_dir=output_dir,
+            app_version=app_version,
+            max_body_bytes=max_body_bytes,
+            max_bundles=max_bundles,
+            extra_keys=extra_keys,
+            extra_patterns=extra_patterns,
         )
 
     async def __call__(self, scope: dict[str, Any], receive, send) -> None:
@@ -107,4 +113,9 @@ class ReproGuardMiddleware:
             redacted_fields=redacted_count + error_redactions,
         )
         save_bundle(bundle, self.config.output_dir)
+        if self.config.max_bundles is not None:
+            try:
+                prune_bundles(self.config.output_dir, keep=self.config.max_bundles)
+            except OSError:
+                logger.warning("bundle retention failed; captured bundle was saved", exc_info=True)
         logger.info("crash captured -> bundle %s (%s)", bundle["bundle_id"], type(error).__name__)

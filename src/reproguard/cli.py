@@ -9,7 +9,7 @@ from pathlib import Path
 import typer
 
 from reproguard import __version__
-from reproguard.bundle import BundleError, find_bundle, load_bundle
+from reproguard.bundle import BundleError, find_bundle, load_bundle, prune_bundles
 from reproguard.redact import contains_unredacted_sensitive_data
 from reproguard.replay import load_app, replay_bundle
 from reproguard.testgen import generate_pytest
@@ -81,6 +81,20 @@ def verify_bundle(
         )
         raise typer.Exit(1)
     typer.echo(f"Bundle {bundle_id}: no known sensitive data found.")
+
+
+@app.command("prune")
+def prune_command(
+    keep: int = typer.Option(100, "--keep", min=1, help="Number of newest bundles to retain"),
+    bundles_dir: Path = typer.Option(Path(".reproguard/bundles"), "--bundles-dir"),
+) -> None:
+    """Delete older bundle files and retain only the newest ``--keep`` files."""
+    try:
+        removed = prune_bundles(bundles_dir, keep=keep)
+    except (OSError, ValueError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(f"Removed {len(removed)} bundle(s); retained up to {keep}.")
 
 
 @app.command("replay")

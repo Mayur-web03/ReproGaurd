@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "reproguard"
-version = "0.12.0a2"
+version = "0.13.0a1"
 description = "Capture redacted ASGI crash snapshots and replay them locally."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -47,6 +47,7 @@ dev = [
   "pytest-cov>=5",
   "ruff>=0.4",
   "mypy>=1.10",
+  "twine>=5",
 ]
 
 [tool.hatch.build.targets.wheel]

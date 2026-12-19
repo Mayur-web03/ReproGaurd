@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0a1
+
+- Added `reproguard verify` to scan bundles for known unredacted secret keys and recognizable secret values.
+
 ## 0.6.0a2
 
 - Verified the suite on Python 3.12: 13 tests pass and Ruff reports no issues.

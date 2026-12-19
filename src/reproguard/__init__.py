@@ -3,7 +3,7 @@
 from reproguard.bundle import SCHEMA_VERSION, BundleError, load_bundle, save_bundle
 from reproguard.middleware import ReproGuardMiddleware
 
-__version__ = "0.6.0a2"
+__version__ = "0.7.0a1"
 
 __all__ = [
     "SCHEMA_VERSION",

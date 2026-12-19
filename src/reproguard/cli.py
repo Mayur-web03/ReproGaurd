@@ -10,6 +10,7 @@ import typer
 
 from reproguard import __version__
 from reproguard.bundle import BundleError, find_bundle, load_bundle
+from reproguard.redact import contains_unredacted_sensitive_data
 from reproguard.replay import load_app, replay_bundle
 from reproguard.testgen import generate_pytest
 
@@ -60,6 +61,26 @@ def show_bundle(
         typer.echo(str(exc), err=True)
         raise typer.Exit(2) from exc
     typer.echo(json.dumps(bundle, ensure_ascii=False, indent=2))
+
+
+@app.command("verify")
+def verify_bundle(
+    bundle_id: str,
+    bundles_dir: Path = typer.Option(Path(".reproguard/bundles"), "--bundles-dir"),
+) -> None:
+    """Scan a bundle for known secret keys and recognizable secret values."""
+    try:
+        bundle = load_bundle(find_bundle(bundle_id, bundles_dir))
+    except BundleError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from exc
+    if contains_unredacted_sensitive_data(bundle):
+        typer.echo(
+            f"Bundle {bundle_id}: known sensitive data found; treat this file as sensitive.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    typer.echo(f"Bundle {bundle_id}: no known sensitive data found.")
 
 
 @app.command("replay")

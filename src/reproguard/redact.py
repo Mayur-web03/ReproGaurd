@@ -67,9 +67,20 @@ def redact(value: Any, *, extra_keys: tuple[str, ...] = (), extra_patterns=()) -
 
     result = walk(value)
     # A second scan ensures no configured key or built-in high-confidence pattern remains.
-    if _contains_sensitive(result, key_fragments, patterns):
+    if contains_unredacted_sensitive_data(
+        result, extra_keys=extra_keys, extra_patterns=extra_patterns
+    ):
         raise ValueError("redaction verification failed")
     return result, count
+
+
+def contains_unredacted_sensitive_data(
+    value: Any, *, extra_keys: tuple[str, ...] = (), extra_patterns=()
+) -> bool:
+    """Return whether a value contains a known secret key or recognizable secret pattern."""
+    key_fragments = tuple(_normalize_key(key) for key in (*DEFAULT_KEYS, *extra_keys))
+    patterns = (*_VALUE_PATTERNS, *extra_patterns)
+    return _contains_sensitive(value, key_fragments, patterns)
 
 
 def _normalize_key(value: str) -> str:

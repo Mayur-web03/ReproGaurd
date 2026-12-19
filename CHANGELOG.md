@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0a1
+
+- Warm up and pair baseline/middleware requests in the benchmark to reduce order bias.
+- Documented local benchmark measurements and their environment and limitations.
+
 ## 0.14.0a1
 
 - Create new bundle directories with owner-only permissions and write bundle files as owner-only on POSIX systems.

@@ -63,7 +63,9 @@ async def replay_bundle(
     token = _capture_suppressed.set(True)
     try:
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=True)
-        async with httpx.AsyncClient(transport=transport, base_url="http://reproguard.local") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://reproguard.local"
+        ) as client:
             response = await client.request(
                 request.get("method", "GET"),
                 request.get("path", "/"),
@@ -78,7 +80,9 @@ async def replay_bundle(
         _capture_suppressed.reset(token)
 
 
-def _apply_overrides(request: dict[str, Any], overrides: dict[str, dict[str, Any]]) -> dict[str, Any]:
+def _apply_overrides(
+    request: dict[str, Any], overrides: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
     result = copy.deepcopy(request)
     result.setdefault("headers", {})
     result.setdefault("query", {})
@@ -95,7 +99,9 @@ def _apply_overrides(request: dict[str, Any], overrides: dict[str, dict[str, Any
             elif isinstance(target, list) and part.isdecimal() and int(part) < len(target):
                 target = target[int(part)]
             else:
-                raise BundleError(f"body override {dotted_key!r} does not address an existing value")
+                raise BundleError(
+                    f"body override {dotted_key!r} does not address an existing value"
+                )
         if isinstance(target, dict):
             target[parts[-1]] = value
         elif isinstance(target, list) and parts[-1].isdecimal() and int(parts[-1]) < len(target):

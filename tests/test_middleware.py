@@ -1,7 +1,6 @@
 import json
 
 import httpx
-import pytest
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.requests import Request
@@ -74,7 +73,9 @@ async def test_large_body_is_capped_and_flagged(tmp_path):
     )
     transport = httpx.ASGITransport(app=application, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.post("/crash", content=b"0123456789abcdef", headers={"content-type": "text/plain"})
+        response = await client.post(
+            "/crash", content=b"0123456789abcdef", headers={"content-type": "text/plain"}
+        )
 
     assert response.status_code == 500
     bundle = json.loads(next(tmp_path.glob("*.json")).read_text(encoding="utf-8"))

@@ -19,7 +19,9 @@ def request_snapshot(scope: dict[str, Any], body: bytes, *, truncated: bool) -> 
         else:
             headers[name] = value
 
-    query_pairs = parse_qsl(scope.get("query_string", b"").decode("latin-1"), keep_blank_values=True)
+    query_pairs = parse_qsl(
+        scope.get("query_string", b"").decode("latin-1"), keep_blank_values=True
+    )
     query: dict[str, Any] = {}
     for key, value in query_pairs:
         if key in query:
@@ -38,7 +40,9 @@ def request_snapshot(scope: dict[str, Any], body: bytes, *, truncated: bool) -> 
         except (UnicodeDecodeError, json.JSONDecodeError):
             body_content, encoding = _text_or_base64(body)
     elif content_type == "application/x-www-form-urlencoded":
-        body_content = dict(parse_qsl(body.decode("utf-8", errors="replace"), keep_blank_values=True))
+        body_content = dict(
+            parse_qsl(body.decode("utf-8", errors="replace"), keep_blank_values=True)
+        )
         encoding = "form"
     elif content_type.startswith("text/") or not body:
         body_content, encoding = _text_or_base64(body)

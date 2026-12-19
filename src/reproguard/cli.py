@@ -22,7 +22,9 @@ def version() -> None:
 
 
 @app.command("list")
-def list_bundles(bundles_dir: Path = typer.Option(Path(".reproguard/bundles"), "--bundles-dir")) -> None:
+def list_bundles(
+    bundles_dir: Path = typer.Option(Path(".reproguard/bundles"), "--bundles-dir"),
+) -> None:
     rows = []
     for path in sorted(bundles_dir.glob("*.json"), reverse=True):
         try:
@@ -31,8 +33,14 @@ def list_bundles(bundles_dir: Path = typer.Option(Path(".reproguard/bundles"), "
             typer.echo(f"Skipping {path.name}: {exc}", err=True)
             continue
         request, error = bundle["request"], bundle["error"]
-        rows.append((bundle["bundle_id"], bundle["captured_at"], error.get("type", "Error"),
-                     f"{request.get('method', '?')} {request.get('path', '?')}"))
+        rows.append(
+            (
+                bundle["bundle_id"],
+                bundle["captured_at"],
+                error.get("type", "Error"),
+                f"{request.get('method', '?')} {request.get('path', '?')}",
+            )
+        )
     if not rows:
         typer.echo("No bundles found.")
         return
@@ -59,7 +67,9 @@ def replay_command(
     bundle_id: str,
     app_path: str = typer.Option(..., "--app", help="ASGI app in module:attribute format"),
     as_test: Path | None = typer.Option(None, "--as-test", help="Write a pytest regression test"),
-    override: list[str] = typer.Option([], "--override", help="Override header.name, query.name, or body.path=value"),
+    override: list[str] = typer.Option(
+        [], "--override", help="Override header.name, query.name, or body.path=value"
+    ),
     bundles_dir: Path = typer.Option(Path(".reproguard/bundles"), "--bundles-dir"),
 ) -> None:
     try:
@@ -69,7 +79,9 @@ def replay_command(
             typer.echo(f"Generated {generated}")
             return
         loaded_app = load_app(app_path)
-        result = asyncio.run(replay_bundle(bundle, loaded_app, overrides=_parse_overrides(override)))
+        result = asyncio.run(
+            replay_bundle(bundle, loaded_app, overrides=_parse_overrides(override))
+        )
     except (BundleError, ImportError, AttributeError, ValueError) as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(2) from exc
@@ -98,7 +110,9 @@ def _parse_overrides(items: list[str]) -> dict[str, dict[str, str]]:
         key, value = item.split("=", 1)
         category, separator, name = key.partition(".")
         if not separator or category not in {"header", "headers", "query", "body"} or not name:
-            raise ValueError(f"invalid override {item!r}; use header.name, query.name, or body.path")
+            raise ValueError(
+                f"invalid override {item!r}; use header.name, query.name, or body.path"
+            )
         parsed_value = value
         if category == "body":
             try:

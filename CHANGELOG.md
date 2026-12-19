@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0a2
+
+- Verified the suite on Python 3.12: 13 tests pass and Ruff reports no issues.
+- Made nested body overrides non-mutating and added list-index override support.
+- Added standard ignores for virtual environments and generated files.
+
 ## 0.6.0a1
 
 - Added bundle, redaction, middleware, replay, and test-generation coverage.

@@ -98,9 +98,7 @@ def find_bundle(bundle_id: str, bundles_dir: str | Path = ".reproguard/bundles")
     if not _ID_PATTERN.fullmatch(bundle_id):
         raise BundleError("bundle ID must be six lowercase hexadecimal characters")
     matches = [
-        path
-        for path in Path(bundles_dir).glob(f"*_{bundle_id}{_BUNDLE_SUFFIX}")
-        if path.is_file()
+        path for path in Path(bundles_dir).glob(f"*_{bundle_id}{_BUNDLE_SUFFIX}") if path.is_file()
     ]
     if not matches:
         raise BundleError(f"bundle not found: {bundle_id}")
@@ -111,7 +109,15 @@ def find_bundle(bundle_id: str, bundles_dir: str | Path = ".reproguard/bundles")
 
 def validate_bundle(bundle: Any) -> None:
     """Validate the stable outer shape of a v1 bundle."""
-    required = {"schema_version", "bundle_id", "captured_at", "app", "request", "error", "redaction"}
+    required = {
+        "schema_version",
+        "bundle_id",
+        "captured_at",
+        "app",
+        "request",
+        "error",
+        "redaction",
+    }
     if not isinstance(bundle, dict) or not required.issubset(bundle):
         raise BundleError("bundle is missing required top-level fields")
     if bundle["schema_version"] != SCHEMA_VERSION:

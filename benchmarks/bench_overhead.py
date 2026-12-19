@@ -44,14 +44,23 @@ async def run(iterations: int) -> None:
     with tempfile.TemporaryDirectory(prefix="reproguard-bench-") as directory:
         routes = [Route("/", endpoint), Route("/crash", endpoint)]
         baseline_app = Starlette(routes=routes)
-        capture_app = Starlette(routes=routes, middleware=[
-            Middleware(ReproGuardMiddleware, output_dir=Path(directory), app_version="benchmark")
-        ])
+        capture_app = Starlette(
+            routes=routes,
+            middleware=[
+                Middleware(
+                    ReproGuardMiddleware, output_dir=Path(directory), app_version="benchmark"
+                )
+            ],
+        )
         baseline_transport = httpx.ASGITransport(app=baseline_app, raise_app_exceptions=False)
         capture_transport = httpx.ASGITransport(app=capture_app, raise_app_exceptions=False)
         async with (
-            httpx.AsyncClient(transport=baseline_transport, base_url="http://bench.local") as baseline,
-            httpx.AsyncClient(transport=capture_transport, base_url="http://bench.local") as captured,
+            httpx.AsyncClient(
+                transport=baseline_transport, base_url="http://bench.local"
+            ) as baseline,
+            httpx.AsyncClient(
+                transport=capture_transport, base_url="http://bench.local"
+            ) as captured,
         ):
             baseline_samples = await measure(baseline, "/", iterations)
             happy_samples = await measure(captured, "/", iterations)
@@ -65,12 +74,16 @@ async def run(iterations: int) -> None:
 
 
 def _report(label: str, samples: list[float]) -> None:
-    print(f"{label}: p50={percentile(samples, 0.50):.3f} ms  p99={percentile(samples, 0.99):.3f} ms")
+    print(
+        f"{label}: p50={percentile(samples, 0.50):.3f} ms  p99={percentile(samples, 0.99):.3f} ms"
+    )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--requests", type=int, default=1000, help="requests in each measurement case")
+    parser.add_argument(
+        "--requests", type=int, default=1000, help="requests in each measurement case"
+    )
     args = parser.parse_args()
     if args.requests < 1:
         parser.error("--requests must be at least 1")

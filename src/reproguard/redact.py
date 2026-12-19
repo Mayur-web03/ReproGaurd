@@ -11,15 +11,30 @@ from typing import Any
 
 REDACTED = "[REDACTED]"
 DEFAULT_KEYS = (
-    "authorization", "cookie", "set-cookie", "password", "passwd", "secret", "token",
-    "api_key", "apikey", "access_key", "private_key", "session", "card", "cvv", "ssn",
+    "authorization",
+    "cookie",
+    "set-cookie",
+    "password",
+    "passwd",
+    "secret",
+    "token",
+    "api_key",
+    "apikey",
+    "access_key",
+    "private_key",
+    "session",
+    "card",
+    "cvv",
+    "ssn",
 )
 _VALUE_PATTERNS = (
     re.compile(r"(?i)\bBearer\s+[^\s,;]+"),
     re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
 )
-_CONFUSABLES = str.maketrans({"а": "a", "е": "e", "і": "i", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y"})
+_CONFUSABLES = str.maketrans(
+    {"а": "a", "е": "e", "і": "i", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y"}
+)
 
 
 def redact(value: Any, *, extra_keys: tuple[str, ...] = (), extra_patterns=()) -> tuple[Any, int]:
@@ -67,7 +82,9 @@ def _looks_like_encoded_secret(value: str, patterns) -> bool:
     if len(candidate) < 16 or not re.fullmatch(r"[A-Za-z0-9_+/=-]+", candidate):
         return False
     try:
-        decoded = base64.b64decode(candidate + "=" * (-len(candidate) % 4), validate=True).decode("utf-8")
+        decoded = base64.b64decode(candidate + "=" * (-len(candidate) % 4), validate=True).decode(
+            "utf-8"
+        )
     except (binascii.Error, UnicodeDecodeError, ValueError):
         return False
     return any(pattern.search(decoded) for pattern in patterns) or bool(
@@ -86,5 +103,7 @@ def _contains_sensitive(value: Any, key_fragments: tuple[str, ...], patterns) ->
     elif isinstance(value, (list, tuple)):
         return any(_contains_sensitive(child, key_fragments, patterns) for child in value)
     elif isinstance(value, str):
-        return any(pattern.search(value) for pattern in patterns) or _looks_like_encoded_secret(value, patterns)
+        return any(pattern.search(value) for pattern in patterns) or _looks_like_encoded_secret(
+            value, patterns
+        )
     return False

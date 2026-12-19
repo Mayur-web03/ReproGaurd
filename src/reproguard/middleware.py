@@ -30,7 +30,9 @@ class ReproGuardMiddleware:
         extra_patterns: tuple = (),
     ) -> None:
         self.app = app
-        self.config = ReproGuardConfig(output_dir, app_version, max_body_bytes, extra_keys, extra_patterns)
+        self.config = ReproGuardConfig(
+            output_dir, app_version, max_body_bytes, extra_keys, extra_patterns
+        )
 
     async def __call__(self, scope: dict[str, Any], receive, send) -> None:
         if _capture_suppressed.get():
@@ -51,7 +53,9 @@ class ReproGuardMiddleware:
                 remaining = self.config.max_body_bytes - len(captured)
                 if remaining > 0:
                     captured.extend(chunk[:remaining])
-                if len(chunk) > max(remaining, 0) or (not message.get("more_body", False) and len(chunk) > remaining):
+                if len(chunk) > max(remaining, 0) or (
+                    not message.get("more_body", False) and len(chunk) > remaining
+                ):
                     truncated = True
             return message
 
@@ -62,10 +66,14 @@ class ReproGuardMiddleware:
                 self._capture(scope, bytes(captured), truncated, error)
             except Exception:
                 # Observability must never replace or mask the application's exception.
-                logger.warning("crash capture skipped because snapshot handling failed", exc_info=True)
+                logger.warning(
+                    "crash capture skipped because snapshot handling failed", exc_info=True
+                )
             raise
 
-    def _capture(self, scope: dict[str, Any], body: bytes, truncated: bool, error: BaseException) -> None:
+    def _capture(
+        self, scope: dict[str, Any], body: bytes, truncated: bool, error: BaseException
+    ) -> None:
         snapshot = request_snapshot(scope, body, truncated=truncated)
         safe_request, redacted_count = redact(
             snapshot,
@@ -77,7 +85,12 @@ class ReproGuardMiddleware:
             "type": type(error).__name__,
             "message": str(error),
             "traceback": [
-                {"file": frame.filename, "line": frame.lineno, "func": frame.name, "code": frame.line}
+                {
+                    "file": frame.filename,
+                    "line": frame.lineno,
+                    "func": frame.name,
+                    "code": frame.line,
+                }
                 for frame in frames
             ],
         }

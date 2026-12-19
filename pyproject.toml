@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "reproguard"
-version = "0.6.0a1"
+version = "0.6.0a2"
 description = "Capture redacted ASGI crash snapshots and replay them locally."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -30,6 +30,7 @@ packages = ["src/reproguard"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100

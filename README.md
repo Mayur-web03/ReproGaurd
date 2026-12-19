@@ -12,16 +12,19 @@ ReproGuard is a Python ASGI middleware and CLI for capturing redacted crash snap
 6. **Private local storage** — create bundle directories and files with owner-only POSIX permissions. *(Added in `0.14.0a1`.)*
 7. **Benchmark and documentation polish** — paired, warmed-up benchmark and measured local baseline. *(Added in `0.15.0a1`.)*
 8. **TestPyPI release rehearsal** — manually triggered TestPyPI upload workflow using Trusted Publishing; public PyPI remains a separate release decision.
+9. **Public release preparation** — prepare stable `0.15.0` under the distinct `reproguard-snapshot` distribution name. *(Waiting on publisher setup and tag-triggered release.)*
 
 ## Current state
 
-Phase 1 (capture foundation) is complete in `0.9.0a2`. Phase 2 (redaction and safety) is complete in `0.10.0a1`. Phase 3 (replay and CLI) is hardened in `0.11.0a3`. Phase 4 adds release checks and contributor/security docs in `0.12.0a2`. Version `0.13.0a1` adds a built-wheel installation smoke test to CI. Version `0.14.0a1` uses owner-only local bundle permissions on POSIX systems. Version `0.15.0a1` documents local benchmark measurements. Phase 8 adds a manually triggered TestPyPI rehearsal; the upload still requires Trusted Publisher setup and a manual workflow run. These are pre-release source checkpoints, not published PyPI releases.
+Phase 1 (capture foundation) is complete in `0.9.0a2`. Phase 2 (redaction and safety) is complete in `0.10.0a1`. Phase 3 (replay and CLI) is hardened in `0.11.0a3`. Phase 4 adds release checks and contributor/security docs in `0.12.0a2`. Version `0.13.0a1` adds a built-wheel installation smoke test to CI. Version `0.14.0a1` uses owner-only local bundle permissions on POSIX systems. Version `0.15.0a1` documents local benchmark measurements. Stable `0.15.0` is being prepared under the distinct `reproguard-snapshot` distribution name; it is not published yet.
 
 ## Demo app
 
+After the first public release, install the distribution with `python -m pip install reproguard-snapshot`. For FastAPI demo dependencies, install `python -m pip install "reproguard-snapshot[demo]"`. The Python import and installed CLI command remain `reproguard`.
+
 Install the demo extras with `pip install -e ".[demo]"` and run the example with `uvicorn examples.demo_app.main:app --reload`. A POST to `/orders` with an item missing `qty` triggers the intentional `KeyError` and should create a redacted JSON snapshot under `.reproguard/bundles/`.
 
-For the current source checkout, install the CLI with `pip install -e ".[demo]"`. Run `reproguard list`, `reproguard show BUNDLE_ID`, `reproguard verify BUNDLE_ID`, or `reproguard replay BUNDLE_ID --app examples.demo_app.main:app`. `verify` scans a bundle for known secret keys and recognizable secret values; it cannot guarantee that every secret is found. Add `--override header.authorization="Bearer local-test-token"` to replace a redacted header. Add `--override body.items.0.qty=2` to set a JSON value by path. Add `--as-test tests/test_regression.py` to generate a pytest file. Use `0.15.0a1` for hands-on testing; it is a source checkpoint, not a published PyPI release.
+For the current source checkout, install the CLI with `pip install -e ".[demo]"`. Run `reproguard list`, `reproguard show BUNDLE_ID`, `reproguard verify BUNDLE_ID`, or `reproguard replay BUNDLE_ID --app examples.demo_app.main:app`. `verify` scans a bundle for known secret keys and recognizable secret values; it cannot guarantee that every secret is found. Add `--override header.authorization="Bearer local-test-token"` to replace a redacted header. Add `--override body.items.0.qty=2` to set a JSON value by path. Add `--as-test tests/test_regression.py` to generate a pytest file. The planned public distribution name is `reproguard-snapshot`; after publishing, install it with `python -m pip install reproguard-snapshot`. The CLI command and Python import remain `reproguard`.
 
 Set middleware `max_bundles=500` to retain the newest 500 snapshots automatically. To manually keep only the newest 100 in the default bundle directory, run `reproguard prune --keep 100`.
 

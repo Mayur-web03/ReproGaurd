@@ -1,40 +1,178 @@
 # ReproGuard
 
-ReproGuard is a Python ASGI middleware and CLI for capturing redacted crash snapshots and replaying them locally.
+Capture a redacted snapshot when an ASGI request crashes, replay it against your local app, and turn it into a pytest regression test.
 
-## Build phases
+The published distribution is named **`reproguard-snapshot`**. The Python import and command stay **`reproguard`**.
 
-1. **Capture foundation** — versioned bundles, ASGI middleware, bounded body capture, exception preservation, and demo app. *(Phase 1 complete in `0.9.0a2`.)*
-2. **Redaction and safety** — recursive redaction, secret patterns, user rules, independent verification, fail-closed writes, and adversarial cases. *(Phase 2 complete in `0.10.0a1`; 33 tests pass and `redact.py` has 96% coverage.)*
-3. **Replay and CLI** — app loading, ASGI replay, list/show/replay/verify/prune commands, overrides, and pytest generation. *(Phase 3 hardened in `0.11.0a1`; `0.11.0a3` tests app loading independently of checkout layout.)*
-4. **Release readiness** — security and contribution guidance, typed package checks, wheel build, test coverage, and Python 3.10–3.12 CI. *(Added in `0.12.0a1`; `0.12.0a2` fixes the first mypy error; CI is pending.)*
-5. **Release artifact validation** — install the built wheel and smoke-test the installed CLI in CI. *(Added in `0.13.0a1`; matrix result pending.)*
-6. **Private local storage** — create bundle directories and files with owner-only POSIX permissions. *(Added in `0.14.0a1`.)*
-7. **Benchmark and documentation polish** — paired, warmed-up benchmark and measured local baseline. *(Added in `0.15.0a1`.)*
-8. **TestPyPI release rehearsal** — manually triggered TestPyPI upload workflow using Trusted Publishing; public PyPI remains a separate release decision.
-9. **Public release preparation** — prepare stable `0.15.0` under the distinct `reproguard-snapshot` distribution name. *(Waiting on publisher setup and tag-triggered release.)*
+## Install
 
-## Current state
+ReproGuard supports Python 3.10 and newer.
 
-Phase 1 (capture foundation) is complete in `0.9.0a2`. Phase 2 (redaction and safety) is complete in `0.10.0a1`. Phase 3 (replay and CLI) is hardened in `0.11.0a3`. Phase 4 adds release checks and contributor/security docs in `0.12.0a2`. Version `0.13.0a1` adds a built-wheel installation smoke test to CI. Version `0.14.0a1` uses owner-only local bundle permissions on POSIX systems. Version `0.15.0a1` documents local benchmark measurements. Stable `0.15.0` is being prepared under the distinct `reproguard-snapshot` distribution name; it is not published yet.
+```bash
+python -m pip install reproguard-snapshot
+```
 
-## Demo app
+To follow the FastAPI example below, install the optional demo dependencies too:
 
-After the first public release, install the distribution with `python -m pip install reproguard-snapshot`. For FastAPI demo dependencies, install `python -m pip install "reproguard-snapshot[demo]"`. The Python import and installed CLI command remain `reproguard`.
+```bash
+python -m pip install "reproguard-snapshot[demo]"
+```
 
-Install the demo extras with `pip install -e ".[demo]"` and run the example with `uvicorn examples.demo_app.main:app --reload`. A POST to `/orders` with an item missing `qty` triggers the intentional `KeyError` and should create a redacted JSON snapshot under `.reproguard/bundles/`.
+Check the installation:
 
-For the current source checkout, install the CLI with `pip install -e ".[demo]"`. Run `reproguard list`, `reproguard show BUNDLE_ID`, `reproguard verify BUNDLE_ID`, or `reproguard replay BUNDLE_ID --app examples.demo_app.main:app`. `verify` scans a bundle for known secret keys and recognizable secret values; it cannot guarantee that every secret is found. Add `--override header.authorization="Bearer local-test-token"` to replace a redacted header. Add `--override body.items.0.qty=2` to set a JSON value by path. Add `--as-test tests/test_regression.py` to generate a pytest file. The planned public distribution name is `reproguard-snapshot`; after publishing, install it with `python -m pip install reproguard-snapshot`. The CLI command and Python import remain `reproguard`.
+```bash
+reproguard version
+reproguard --help
+```
 
-Set middleware `max_bundles=500` to retain the newest 500 snapshots automatically. To manually keep only the newest 100 in the default bundle directory, run `reproguard prune --keep 100`.
+Expected version output:
 
-Treat captured bundles as sensitive artifacts even when redaction is enabled. New bundle directories and files use owner-only permissions on POSIX systems; existing directories retain their permissions. Redaction is best-effort and the project does not capture environment variables.
+```text
+ReproGuard 0.15.0
+```
+
+If your Windows Git Bash session cannot launch the generated console command, use the Python module form instead. It accepts the same commands and options:
+
+```bash
+python -m reproguard.cli version
+python -m reproguard.cli --help
+```
+
+## Add the middleware
+
+Add ReproGuard to your ASGI app. This FastAPI example deliberately crashes when an order item has no `qty` field:
+
+```python
+# main.py
+from fastapi import FastAPI
+from reproguard import ReproGuardMiddleware
+
+app = FastAPI()
+app.add_middleware(
+    ReproGuardMiddleware,
+    output_dir=".reproguard/bundles",
+    app_version="1.0.0",
+    max_bundles=500,
+)
+
+
+@app.post("/orders")
+async def create_order(order: dict):
+    total = sum(item["price"] * item["qty"] for item in order["items"])
+    return {"total": total}
+```
+
+Run the app from the directory containing `main.py`:
+
+```bash
+uvicorn main:app --reload
+```
+
+`max_bundles` is optional. Omit it to disable automatic pruning. The request body capture limit defaults to 64 KiB; you can change it with `max_body_bytes`.
+
+## Capture a crash
+
+In another terminal, send an order with an item missing `qty`:
+
+```bash
+curl -i -X POST http://127.0.0.1:8000/orders \
+  -H "Authorization: Bearer local-demo-token" \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"price":3}]}'
+```
+
+The app returns an error, and ReproGuard writes a JSON bundle under `.reproguard/bundles/`. The authorization value is redacted before saving. If redaction or its verification fails, ReproGuard skips writing the bundle and preserves the app's original exception.
+
+## Inspect and verify the bundle
+
+List captured bundles and copy the six-character ID from the first column:
+
+```bash
+reproguard list
+```
+
+Inspect the selected bundle:
+
+```bash
+reproguard show BUNDLE_ID
+```
+
+Scan it for known sensitive keys and recognizable secret patterns:
+
+```bash
+reproguard verify BUNDLE_ID
+```
+
+`verify` is a safety check, not a guarantee that every secret has been found. Review bundles before sharing them.
+
+## Replay locally
+
+Run the saved request against your local ASGI app. `main:app` means the `app` object in `main.py`:
+
+```bash
+reproguard replay BUNDLE_ID --app main:app
+```
+
+For the example above, replay reports whether it reproduced the original `KeyError: 'qty'`. Fix the bug in your app, then replay again to confirm the request no longer raises an exception.
+
+Redacted values are replayed as `[REDACTED]`. If a local reproduction needs a safe replacement value, use an override:
+
+```bash
+reproguard replay BUNDLE_ID --app main:app --override body.items.0.qty=2
+```
+
+Overrides support headers, query parameters, and dotted JSON body paths. Body values are parsed as JSON when possible. Example header override:
+
+```bash
+reproguard replay BUNDLE_ID --app main:app --override header.authorization="Bearer local-test-token"
+```
+
+## Generate a regression test
+
+Generate a pytest file from the bundle:
+
+```bash
+reproguard replay BUNDLE_ID --app main:app --as-test tests/test_regression.py
+```
+
+Review the generated test, then run it:
+
+```bash
+pytest -q tests/test_regression.py
+```
+
+The generated test expects the app to handle the request without an exception or a 5xx response, so fix the underlying bug before expecting it to pass.
+
+## Other CLI commands
+
+| Command | Purpose |
+|---|---|
+| `reproguard version` | Print the installed version |
+| `reproguard list` | List saved bundles |
+| `reproguard show BUNDLE_ID` | Print one bundle as JSON |
+| `reproguard verify BUNDLE_ID` | Scan for known unredacted sensitive data |
+| `reproguard replay BUNDLE_ID --app module:app` | Replay a request against a local ASGI app |
+| `reproguard prune --keep 100` | Keep only the newest 100 bundles |
+
+Use `--bundles-dir PATH` with `list`, `show`, `verify`, `replay`, or `prune` to choose a non-default bundle directory.
+
+## Security and limitations
+
+- Treat bundles as sensitive files, even after redaction. Redaction is best-effort and can miss secrets.
+- ReproGuard does not capture environment variables. New bundle directories and files use owner-only permissions on POSIX systems; Windows uses the directory's normal ACL behavior.
+- Request bodies are bounded by `max_body_bytes`. Truncated and unsupported request bodies cannot be faithfully replayed. Multipart bodies are omitted; streaming request bodies and WebSockets are not supported.
+- Replay sends the HTTP request only. It does not record database state, time, randomness, cache contents, or third-party responses.
+- Replays run your app code locally. Review overrides and generated tests before running them.
 
 ## Benchmark
 
-Run `python benchmarks/bench_overhead.py --requests 1000 --crash-requests 100` to measure in-process baseline latency, middleware happy-path latency, paired happy-path overhead, and crash capture latency. The script warms up each app and alternates baseline/middleware requests to reduce order bias.
+Run the in-process benchmark on your own machine:
 
-One local measurement (three runs; per run: 100 warm-up requests per app, 1,000 paired happy-path requests per app, and 100 crash captures) produced these medians of the three run-level medians:
+```bash
+python benchmarks/bench_overhead.py --requests 1000 --crash-requests 100
+```
+
+One local measurement (three runs) produced median run-level p50/p99 results:
 
 | Case | p50 | p99 |
 |---|---:|---:|
@@ -43,14 +181,8 @@ One local measurement (three runs; per run: 100 warm-up requests per app, 1,000 
 | Paired happy-path overhead | 0.016 ms | 13.023 ms |
 | Crash capture path | 32.701 ms | 62.581 ms |
 
-Environment: Windows 11, Python 3.12.10, httpx 0.29.0, Starlette 1.11.1, Intel CPU. The paired p50 overhead varied from 0.003 to 0.050 ms across the three runs, while p99 was noisy. This is an in-process ASGITransport microbenchmark on one machine, not a production-server or cross-platform performance guarantee. Run it on your own deployment hardware before making capacity decisions.
+Measured on Windows 11, Python 3.12.10, httpx 0.29.0, and Starlette 1.11.1. The paired p50 overhead ranged from 0.003 to 0.050 ms and the p99 was noisy. This ASGITransport microbenchmark is from one machine; it is not a production-server or cross-platform performance guarantee.
 
-## Current limitations
+## Development and releases
 
-- Replays reproduce the HTTP request only. Database state, time, randomness, cache contents, and third-party responses are not recorded.
-- Values replaced during redaction are replayed as `[REDACTED]`; use `--override` when a local test value is needed.
-- Redaction is best-effort. Treat bundles as sensitive, restrict access, and apply a retention policy.
-- Multipart uploads are omitted from body snapshots; streaming bodies, WebSockets, and non-ASGI frameworks are outside this initial version.
-- `reproguard replay --as-test` generates an integration test that imports your app and replays the redacted request; review it before adding it to a suite.
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development checks, [SECURITY.md](SECURITY.md) for private vulnerability reporting, and [RELEASING.md](RELEASING.md) for the release checklist.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, [SECURITY.md](SECURITY.md) for vulnerability reporting, and [RELEASING.md](RELEASING.md) for release procedures.

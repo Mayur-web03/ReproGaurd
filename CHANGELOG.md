@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0a1
+
+- Added contributor and security reporting guidance.
+- Added mypy and wheel build checks to the Python CI matrix.
+
 ## 0.11.0a3
 
 - Made the CLI replay integration test independent of source checkout import paths.

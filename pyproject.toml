@@ -4,12 +4,25 @@ build-backend = "hatchling.build"
 
 [project]
 name = "reproguard"
-version = "0.11.0a3"
+version = "0.12.0a1"
 description = "Capture redacted ASGI crash snapshots and replay them locally."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "ReproGuard contributors" }]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Framework :: AnyIO",
+  "Framework :: FastAPI",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Debuggers",
+]
 dependencies = [
   "starlette>=0.37",
   "httpx>=0.27",
@@ -17,12 +30,24 @@ dependencies = [
   "rich>=13.7",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Mayur-web03/ReproGaurd"
+Repository = "https://github.com/Mayur-web03/ReproGaurd"
+Issues = "https://github.com/Mayur-web03/ReproGaurd/issues"
+
 [project.scripts]
 reproguard = "reproguard.cli:app"
 
 [project.optional-dependencies]
 demo = ["fastapi>=0.110", "uvicorn[standard]>=0.29"]
-dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "pytest-cov>=5", "ruff>=0.4", "mypy>=1.10"]
+dev = [
+  "build>=1.2",
+  "pytest>=8.0",
+  "pytest-asyncio>=0.23",
+  "pytest-cov>=5",
+  "ruff>=0.4",
+  "mypy>=1.10",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/reproguard"]
@@ -38,3 +63,10 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
+
+[tool.mypy]
+python_version = "3.10"
+mypy_path = "src"
+packages = ["reproguard"]
+ignore_missing_imports = true
+warn_unused_configs = true

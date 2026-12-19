@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0a3
+
+- Made the CLI replay integration test independent of source checkout import paths.
+
 ## 0.11.0a2
 
 - Made the demo app and examples explicit Python packages to avoid namespace collisions in CI.

@@ -4,6 +4,7 @@
 
 - Warm up and pair baseline/middleware requests in the benchmark to reduce order bias.
 - Documented local benchmark measurements and their environment and limitations.
+- Added a manually triggered TestPyPI publishing rehearsal using Trusted Publishing.
 
 ## 0.14.0a1
 

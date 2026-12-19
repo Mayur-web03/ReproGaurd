@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import copy
 import importlib
 import json
 from dataclasses import dataclass
@@ -78,12 +79,10 @@ async def replay_bundle(
 
 
 def _apply_overrides(request: dict[str, Any], overrides: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    result = {
-        **request,
-        "headers": dict(request.get("headers", {})),
-        "query": dict(request.get("query", {})),
-        "body": {**request.get("body", {})},
-    }
+    result = copy.deepcopy(request)
+    result.setdefault("headers", {})
+    result.setdefault("query", {})
+    result.setdefault("body", {})
     for category in ("headers", "query"):
         for key, value in overrides.get(category, {}).items():
             result[category][key.lower() if category == "headers" else key] = value
@@ -91,11 +90,16 @@ def _apply_overrides(request: dict[str, Any], overrides: dict[str, dict[str, Any
         target = result["body"].get("content")
         parts = dotted_key.split(".")
         for part in parts[:-1]:
-            if not isinstance(target, dict):
-                raise BundleError(f"body override {dotted_key!r} does not address an object")
-            target = target.setdefault(part, {})
+            if isinstance(target, dict):
+                target = target.setdefault(part, {})
+            elif isinstance(target, list) and part.isdecimal() and int(part) < len(target):
+                target = target[int(part)]
+            else:
+                raise BundleError(f"body override {dotted_key!r} does not address an existing value")
         if isinstance(target, dict):
             target[parts[-1]] = value
+        elif isinstance(target, list) and parts[-1].isdecimal() and int(parts[-1]) < len(target):
+            target[int(parts[-1])] = value
         else:
-            raise BundleError(f"body override {dotted_key!r} does not address an object")
+            raise BundleError(f"body override {dotted_key!r} does not address an existing value")
     return result

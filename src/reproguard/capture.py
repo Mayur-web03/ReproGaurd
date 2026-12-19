@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import base64
 import json
-from collections import defaultdict
-from urllib.parse import parse_qsl
 from typing import Any
+from urllib.parse import parse_qsl
 
 
 def request_snapshot(scope: dict[str, Any], body: bytes, *, truncated: bool) -> dict[str, Any]:

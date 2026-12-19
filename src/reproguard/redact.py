@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import re
 import base64
 import binascii
+import re
 import unicodedata
 from collections.abc import Mapping
 from typing import Any

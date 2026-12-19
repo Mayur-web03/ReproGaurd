@@ -93,5 +93,5 @@ class ReproGuardMiddleware:
             framework=str(scope.get("asgi", {}).get("version", "ASGI")),
             redacted_fields=redacted_count + error_redactions,
         )
-        path = save_bundle(bundle, self.config.output_dir)
+        save_bundle(bundle, self.config.output_dir)
         logger.info("crash captured -> bundle %s (%s)", bundle["bundle_id"], type(error).__name__)

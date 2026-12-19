@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0a1
+
+- Added bundle, redaction, middleware, replay, and test-generation coverage.
+- Added GitHub Actions CI across Python 3.10, 3.11, and 3.12.
+
 ## 0.5.0a1
 
 - Added documentation for the current CLI and known limitations.

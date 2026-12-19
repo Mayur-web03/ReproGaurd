@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
-from typing import Optional
 
 import typer
 
@@ -59,7 +58,7 @@ def show_bundle(
 def replay_command(
     bundle_id: str,
     app_path: str = typer.Option(..., "--app", help="ASGI app in module:attribute format"),
-    as_test: Optional[Path] = typer.Option(None, "--as-test", help="Write a pytest regression test"),
+    as_test: Path | None = typer.Option(None, "--as-test", help="Write a pytest regression test"),
     override: list[str] = typer.Option([], "--override", help="Override header.name, query.name, or body.path=value"),
     bundles_dir: Path = typer.Option(Path(".reproguard/bundles"), "--bundles-dir"),
 ) -> None:
@@ -100,7 +99,13 @@ def _parse_overrides(items: list[str]) -> dict[str, dict[str, str]]:
         category, separator, name = key.partition(".")
         if not separator or category not in {"header", "headers", "query", "body"} or not name:
             raise ValueError(f"invalid override {item!r}; use header.name, query.name, or body.path")
-        result["headers" if category in {"header", "headers"} else category][name] = value
+        parsed_value = value
+        if category == "body":
+            try:
+                parsed_value = json.loads(value)
+            except json.JSONDecodeError:
+                pass
+        result["headers" if category in {"header", "headers"} else category][name] = parsed_value
     return result
 
 
